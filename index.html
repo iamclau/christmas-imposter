@@ -82,7 +82,7 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 .turn{background:var(--cran);border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 6px 0 var(--cran2)}.turn.mine{background:var(--gold);color:var(--ink);box-shadow:0 6px 0 #c98f20}
 .turn h2{overflow-wrap:anywhere}
 .board{list-style:none;margin:0;padding:0;display:grid}.board li{display:flex;align-items:center;gap:12px;padding:9px 0;border-top:1px solid #e3cfa8}.board li:first-child{border:0}
-.board .who{flex:1;font-weight:700;font-size:21px;overflow-wrap:anywhere}.board .w{font:900 28px/1.15 Nunito,sans-serif;text-align:right;overflow-wrap:anywhere;max-width:56%}.board .now{background:#fff;margin:0 -10px;padding-inline:10px;border-radius:12px}
+.board .who{flex:1;font-weight:700;font-size:21px;overflow-wrap:anywhere}.board .w{font:900 24px/1.2 Nunito,sans-serif;text-align:right;overflow-wrap:anywhere;max-width:56%}.board .now{background:#fff;margin:0 -10px;padding-inline:10px;border-radius:12px}
 .pick{display:flex;align-items:center;gap:14px;width:100%;min-height:70px;padding:10px 16px;border:3px solid transparent;border-radius:18px;background:var(--cream);color:var(--ink);font-weight:900;font-size:23px;text-align:left;cursor:pointer}
 .pick>span{flex:1;overflow-wrap:anywhere}.pick small{display:block;font-weight:700;font-size:20px;color:var(--soft)}
 .pick[aria-pressed=true]{background:var(--cran);color:#fff;border-color:var(--gold)}.pick[aria-pressed=true] small{color:#ffd9de}
@@ -259,7 +259,7 @@ function watchRound(){
       if(p&&d.id===`${r}-${m.type}-${m.slot}`&&await genuine(m,p.sp)) good.push(m); }
     if(n!==seq||seat?.pid!==mine||moveRound!==r) return;
     const of=t=>good.filter(m=>m.type===t), clues=[], c=of("clue"), N=play.order.length;
-    for(let i=0;;i++){ const m=c.find(m=>m.slot===String(i)&&m.pid===play.order[i%N]&&WORD.test(m.body)); if(!m) break; clues.push({pid:m.pid,word:m.body}); }
+    for(let i=0;;i++){ const m=c.find(m=>m.slot===String(i)&&m.pid===play.order[i%N]&&CLUE.test(m.body)); if(!m) break; clues.push({pid:m.pid,word:m.body}); }
     moves={ready:new Set(of("ready").filter(m=>m.slot===m.pid).map(m=>m.pid)),clues,votes:Object.fromEntries(of("vote").filter(m=>m.slot===m.pid).map(m=>[m.pid,m.body]))};
     render(); tally();
   },fail);
@@ -454,7 +454,7 @@ function screen(){
   if(st==="clues"){
     const k=moves.clues.length, N=P().order.length, now=P().order[k%N], mine=now===seat.pid, rd=P().clueRounds>1?`Clue round ${Math.floor(k/N)+1}`:"";
     return [id+(mine?"m"+k:""),[...top,["turn",`<div class="turn ${mine?"mine":""}">${rd?`<p>${rd}</p>`:""}<h2>${mine?"Your turn":esc(who(now).name)+"’s turn"}</h2></div>`],
-      ["mic",mine&&canHear?btn("mic",hearing?"Listening…":"Speak","gold"):""],["clue",mine?`<form class="panel" data-act="clue">${field("clue","One-word clue","",24,'autocapitalize="none" enterkeyhint="send"')}<button class="btn">Submit</button></form>`:""],err,cat,["board",clueBoard(now)],peek,...foot]];
+      ["mic",mine&&canHear?btn("mic",hearing?"Listening…":"Speak","gold"):""],["clue",mine?`<form class="panel" data-act="clue">${field("clue","Clue","",60,'autocapitalize="none" enterkeyhint="send"')}<button class="btn">Submit</button></form>`:""],err,cat,["board",clueBoard(now)],peek,...foot]];
   }
   if(st==="talk") return [id,[...top,["h",`<div class="center"><h2>Discuss</h2></div>`],cat,["board",clueBoard()],err,
       ["open",host?`<div class="stack">${btn("openvote","Vote","gold")}${P().clueRounds<2?btn("again","Another clue round","line"):""}</div>`:``],peek,...foot]];
@@ -478,16 +478,16 @@ function render(){
 }
 
 /* ---------- what each button does ---------- */
-const WORD=/^[\p{L}\p{N}][\p{L}\p{N}'’\-]{0,23}$/u, SKIP=new Set(["the","and","for","with","what","this","from","its"]);
-const givesAway = w => { const c=norm(w), a=norm(card?.answer||""); return !!c&&!!a&&(c===a.replace(/ /g,"")||a.split(" ").some(t=>t.length>2&&!SKIP.has(t)&&(c===t||c===t+"s"||c+"s"===t||(t.length>3&&c.startsWith(t))))); };
+const CLUE=/^(?=.*[\p{L}\p{N}])[^\p{C}]{1,60}$/u, SKIP=new Set(["the","and","for","with","what","this","from","its"]);
+const givesAway = clue => { const a=norm(card?.answer||""), hit=c=>c===a.replace(/ /g,"")||a.split(" ").some(t=>t.length>2&&!SKIP.has(t)&&(c===t||c===t+"s"||c+"s"===t||(t.length>3&&c.startsWith(t)))), words=norm(clue.replace(/-/g," ")).split(" ").filter(Boolean); return !!a&&(words.some(hit)||hit(words.join(""))); };
 /* say the clue instead of typing it: the browser turns speech into text, the player checks it and taps Submit */
-const Hear=window.QR&&(window.SpeechRecognition||window.webkitSpeechRecognition), FILLER=new Set("um uh er hmm the a an my word clue is its it's okay ok".split(" ")); let canHear=!!Hear, hearing=null;
-const oneWord = t => { const w=t.replace(/[.,!?;:"]/g,"").trim().split(/\s+/).filter(Boolean); if(w.length<2) return w[0]||""; const k=w.filter(x=>!FILLER.has(x.toLowerCase())); return (k.length?k:w).join(" "); };
+const Hear=window.QR&&(window.SpeechRecognition||window.webkitSpeechRecognition), FILLER=new Set("um uh er hmm".split(" ")); let canHear=!!Hear, hearing=null;
+const heard = t => t.replace(/[.,!?;:"]/g,"").trim().split(/\s+/).filter(x=>x&&!FILLER.has(x.toLowerCase())).join(" ");
 function listen(){
   if(hearing){ hearing.stop(); return; }
-  const h=hearing=new Hear(), round=P().round; let got=false; h.lang=navigator.language||"en-US"; h.interimResults=true; h.maxAlternatives=5;
+  const h=hearing=new Hear(), round=P().round; let got=false; h.lang=navigator.language||"en-US"; h.interimResults=true; 
   const put=t=>{ D.clue=t; const i=$("clue"); if(i) i.value=t; };
-  h.onresult=e=>{ if(P()?.round!==round) return; const alts=[...e.results[e.results.length-1]].map(a=>oneWord(a.transcript)).filter(Boolean); if(alts.length){ got=true; put((alts.find(a=>!a.includes(" "))||alts[0]).slice(0,24)); } };
+  h.onresult=e=>{ if(P()?.round!==round) return; const t=heard([...e.results].map(x=>x[0].transcript).join(" ")); if(t){ got=true; put(t.slice(0,60)); } };
   h.onerror=e=>{ if(e.error==="aborted") return; if(e.error==="not-allowed"||e.error==="service-not-allowed"){ canHear=false; error="Microphone is off. Type your clue."; } else error="Didn't catch that. Try again."; got=true; };
   h.onend=()=>{ if(hearing!==h) return; hearing=null; if(!got) error="Didn't catch that. Try again."; render(); };
   try{ h.start(); }catch{ hearing=null; canHear=false; }
@@ -511,7 +511,7 @@ const act = {
   spin(){ return hostWrite(r=>{ if(r.phase!=="spin"||r.spin.out.length>=r.spin.left||r.spin.out.length!==landed) return null; const l=r.spin.tied.filter(p=>!r.spin.out.includes(p)); r.spin.out.push(l[rand(l.length)]); return r; }); },
   show(){ shown[P().round]="now"; }, hide(){ if(moves?.ready.has(seat.pid)) shown[P().round]="seen"; },
   async ready(){ shown[P().round]="seen"; await move("ready",seat.pid,""); },
-  async clue(){ const w=(D.clue||"").trim(); if(!w) say("Enter a clue."); if(/\s/.test(w)) say("One word only."); if(!WORD.test(w)) say("Letters and numbers only.");
+  async clue(){ const w=(D.clue||"").replace(/\s+/g," ").trim(); if(!CLUE.test(w)) say("Enter a clue.");
     if(givesAway(w)) say("Can't use the answer."); const k=moves.clues.length; if(P().order[k%P().order.length]!==seat.pid) return; hearing?.abort(); hearing=null; await move("clue",k,w); D.clue=""; },
   openvote(){ return hostWrite(r=>r.phase==="play"?(r.play.voting=true,r):null); }, again(){ return hostWrite(r=>r.phase==="play"&&!r.play.voting?(r.play.clueRounds=2,r):null); },
   pick(b){ const p=b.dataset.p, n=P().imposters; if(n>1&&picks.length===n&&!picks.includes(p)) say(`You already picked ${n}. Tap one to undo it.`); picks=picks.includes(p)?picks.filter(x=>x!==p):[...picks,p].slice(-P().imposters); },
