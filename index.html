@@ -65,6 +65,7 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 .step button{width:48px;height:48px;border:0;border-radius:50%;background:var(--pine);color:#fff;font-size:26px;line-height:1;font-weight:900;cursor:pointer}.step button[disabled]{background:#b9ab93}
 .sw{display:flex;gap:12px;align-items:center;margin:0;cursor:pointer;min-height:48px}.sw input{width:28px;height:28px;accent-color:var(--cran);flex:none}.sw small{display:block;font-weight:500;color:var(--soft);line-height:1.3;font-size:14px}
 [data-k=start]{position:sticky;bottom:0;background:var(--pine);padding:12px 0 14px;z-index:2}
+.next{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.next .btn{overflow-wrap:anywhere}
 /* role card */
 .card{display:block;width:100%;max-width:360px;margin:0 auto;aspect-ratio:5/6.6;border:10px solid var(--cream);border-radius:28px;padding:18px;text-align:center;cursor:pointer;box-shadow:0 10px 0 rgb(0 0 0/.28);color:var(--cream);background:var(--cran);overflow:hidden}
 .card.back{background:var(--cran) radial-gradient(circle at 50% 42%,#c92a44,var(--cran2) 75%);display:grid;place-content:center;justify-items:center;gap:14px}
@@ -413,7 +414,7 @@ function screen(){
   }
   if(st==="reveal"){
     const c=cfg&&problem();
-    return ["reveal"+P().round,[...top,...reveal(),err,["next",host?`<div class="stack">${c?`<p class="center"><b>${esc(c)}</b></p>`:""}${btn("deal","Next round","gold",!!c||(cfg.moderator&&!bankFor(cfg.category)&&!sample))}${btn("lobby","Settings","line")}</div>`:``]]];
+    return ["reveal"+P().round,[...top,...reveal(),...(host&&cfg?settings().slice(0,2):[]),err,["start",host&&cfg?`<div class="next">${btn("pickcat","Category: "+esc(cfg.category||"none"),"line")}${btn("deal",c?esc(c):"Next round","gold",!!c)}</div>`:""],["set",host?`<div class="center"><button type="button" class="link" data-act="lobby">Settings</button></div>`:""]]];
   }
   if(st==="wait"||(!card&&(inRound()||host&&P().cards[seat.pid]))) return ["wait",[...top,wait("Loading"),err]];
   const id=st+P().round, mod=!inRound();
@@ -468,6 +469,7 @@ const act = {
   async copy(b){ const t=`Christmas Imposter. Code: ${seat.code}${PAGE_URL?"\n"+PAGE_URL+"#"+seat.code:""}`; try{ await navigator.clipboard.writeText(t); b.textContent="Copied"; }catch{ b.textContent="Couldn't copy"; } },
   step(b){ const c=cfg, f=b.dataset.f; c[f]+=+b.dataset.d; if(f==="players"){ while(c.players-c.imposters-c.jesters<2&&c.jesters>0) c.jesters--; while(c.players-c.imposters-c.jesters<2&&c.imposters>1) c.imposters--; } saveCfg(); },
   cat(b){ setCat(b.dataset.n); }, random(){ setCat(BANK[rand(BANK.length)].n); },
+  pickcat(){ const i=$("category"); i.scrollIntoView({block:"center"}); i.focus({preventScroll:true}); },
   kick(b){ return doc("players/"+b.dataset.p).delete(); },
   deal, lobby(){ return hostWrite(r=>r.phase==="reveal"?{...r,phase:"lobby"}:null); },
   cancel(){ return hostWrite(r=>["play","spin"].includes(r.phase)?{...r,phase:"lobby",play:null,spin:null}:null); },
@@ -483,10 +485,10 @@ const act = {
   showpeek(){ $("dlg").innerHTML=cardFace(card,true)+`<p class="center"><button type="button" class="link" data-act="closepeek">Hide my card</button></p>`; }, closepeek(){ $("dlg").close(); $("dlg").textContent=""; }
 };
 let acting=false;
-async function run(el){ const a=el.dataset.act, slow=!["step","cat","random","pick"].includes(a); if(slow&&acting) return; if(slow) acting=true; error=""; try{ const p=act[a](el); if(p) render(); await p; busy=""; render(); }catch(e){ fail(e); } finally{ if(slow) acting=false; } }
+async function run(el){ const a=el.dataset.act, slow=!["step","cat","random","pick","pickcat"].includes(a); if(slow&&acting) return; if(slow) acting=true; error=""; try{ const p=act[a](el); if(p) render(); await p; busy=""; render(); }catch(e){ fail(e); } finally{ if(slow) acting=false; } }
 document.addEventListener("click",e=>{ const b=e.target.closest("button[data-act]"); if(b&&!b.disabled) run(b); });
 document.addEventListener("focusin",e=>{ if(e.target.id==="category"&&!catOpen){ D.category=""; e.target.value=""; catOpen=true; render(); loadCustom(); } });
-document.addEventListener("click",e=>{ if(catOpen&&!e.target.closest("[data-k=cat],[data-k=sug]")){ catOpen=false; if(!D.category){ D.category=cfg.category; if($("category")) $("category").value=D.category; } render(); } });
+document.addEventListener("click",e=>{ if(catOpen&&!e.target.closest("[data-k=cat],[data-k=sug],[data-act=pickcat]")){ catOpen=false; if(!D.category){ D.category=cfg.category; if($("category")) $("category").value=D.category; } render(); } });
 document.addEventListener("submit",e=>{ e.preventDefault(); if(e.target.dataset.act) run(e.target); });
 document.addEventListener("input",e=>{ const i=e.target; if(i.type==="checkbox"){ if(i.id==="moderator"){ cfg.moderator=i.checked; if(!i.checked) answer=D.answer=""; saveCfg(); render(); } return; }
   D[i.id]=i.value; if(i.id==="category"){ catOpen=true; cfg.category=i.value; saveCfg(); render(); } if(i.id==="answer"){ answer=i.value; render(); } });
