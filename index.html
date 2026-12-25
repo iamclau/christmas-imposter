@@ -95,8 +95,8 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="net.js"></script>
-<script src="words.js"></script>
+<script src="net.js?v=2"></script>
+<script src="words.js?v=2"></script>
 <script>
 {
 "use strict";
@@ -198,7 +198,7 @@ const pidNew = () => Array.from({length:12},()=>"abcdefghjkmnpqrstuvwxyz23456789
 const cleanName = () => { const n=(D.name||"").replace(/\s+/g," ").trim().slice(0,18); if(!n) say("Enter a name."); return n; };
 async function create(){
   const name=cleanName(); busy="Loading"; render();
-  let code; for(let i=0;i<8;i++){ code=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[rand(24)]).join(""); if(!(await db.doc("rooms/"+code).get()).exists) break; }
+  let code; for(let i=0;i<8;i++){ code=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[rand(24)]).join(""); if(!(await db.doc("rooms/"+code).get(true)).exists) break; }
   const keys=await newKeys(), pid=pidNew(), at=Date.now();
   const s={code,pid,name,keys,at};
   await db.doc("rooms/"+code).set({v:1,at,hostPid:pid,hostName:name,hostKey:keys.ep,phase:"lobby",round:0,played:0,scores:{},past:[],play:null,result:null,
@@ -317,7 +317,7 @@ function cookie(kind){ // regular, imposter (masked), jester (belled hat)
 }
 const at = (kind,x,y,s,r=0) => cookie(kind).replace("<svg",`<svg x="${x}" y="${y}" width="${s}" height="${s*1.25}" overflow="visible"`).replace(/^/,`<g transform="rotate(${r} ${x+s/2} ${y+s})">`)+"</g>";
 const tree = (x,y,s,c,d) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-7 0h14v16H-7z" fill="#4a2a1a"/><path d="M0-120C10-96 24-86 34-80L20-80C30-58 42-50 52-44L32-44C42-20 54-8 66 0Q0 14-66 0C-54-8-42-20-32-44L-52-44C-42-50-30-58-20-80L-34-80C-24-86-10-96 0-120Z" fill="${c}"/><path d="M0-120C10-96 24-86 34-80L20-80C30-58 42-50 52-44L32-44C42-20 54-8 66 0Q40 6 10 7 20-60 0-120Z" fill="${d}"/></g>`;
-const SCENE = `<svg class="scene" viewBox="0 0 600 330" role="img" aria-label="Three gingerbread people in the snow. The middle one is wearing a mask."><circle cx="486" cy="70" r="34" fill="#fbe7b4"/><g fill="#fdf3df" opacity=".85">${[[40,60],[120,30],[215,72],[300,24],[392,56],[560,34],[70,150],[545,140],[430,128],[180,130]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%3+2}"/>`).join("")}</g><path d="M-900 210Q-700 170-500 215T0 232Q150 170 320 222T600 200Q900 150 1500 220V330H-900Z" fill="#2a6a53"/>${tree(58,250,1.150,"#1b5f47","#134a37")}${tree(545,246,1.350,"#1b5f47","#134a37")}${tree(462,232,.7,"#2c7459","#205d47")}${tree(140,228,.62,"#2c7459","#205d47")}<path d="M-900 262Q-600 230-300 268T0 270Q140 226 300 258T600 246Q1000 210 1500 262V324H-900Z" fill="#fdf3df"/><path d="M-900 296Q-500 262-200 304T0 300Q180 262 330 292T600 280Q1000 256 1500 300V326H-900Z" fill="#ead9b8"/>${at("regular",112,112,130,-5)}${at("regular",356,112,130,6)}${at("imposter",226,100,148)}</svg>`;
+const SCENE = `<svg class="scene" viewBox="0 0 600 330" role="img" aria-label="Three gingerbread people in the snow. The middle one is wearing a mask."><circle cx="486" cy="70" r="34" fill="#fbe7b4"/><g fill="#fdf3df" opacity=".85">${[[40,60],[120,30],[215,72],[300,24],[392,56],[560,34],[70,150],[545,140],[430,128],[180,130]].map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i%3+2}"/>`).join("")}</g><path d="M-900 210Q-450 160 0 232Q150 170 320 222T600 200Q900 150 1500 220V330H-900Z" fill="#2a6a53"/>${tree(58,250,1.150,"#1b5f47","#134a37")}${tree(545,246,1.350,"#1b5f47","#134a37")}${tree(462,232,.7,"#2c7459","#205d47")}${tree(140,228,.62,"#2c7459","#205d47")}<path d="M-900 262Q-450 215 0 270Q140 226 300 258T600 246Q1000 210 1500 262V324H-900Z" fill="#fdf3df"/><path d="M-900 296Q-450 262 0 300Q180 262 330 292T600 280Q1000 256 1500 300V326H-900Z" fill="#ead9b8"/>${at("regular",112,112,130,-5)}${at("regular",356,112,130,6)}${at("imposter",226,100,148)}</svg>`;
 const CHIP = `<svg class="chip" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12.500" fill="#a8172f"/><circle cx="13" cy="13" r="10" fill="none" stroke="#fdf3df" stroke-width="5" stroke-dasharray="5.200 5.270"/><circle cx="13" cy="13" r="7" fill="#fdf3df"/><circle cx="13" cy="13" r="5" fill="#a8172f"/></svg>`;
 function lights(){
   const s=$("lights"), w=s.clientWidth||600, n=Math.max(4,Math.round(w/150)), seg=w/n, C=["#ff5d5d","#ffc857","#6fd08c","#7cc4ff","#ffe9c4"]; let wire="M0 6", out="";

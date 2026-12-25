@@ -30,7 +30,7 @@ Play: https://iamclau.github.io/christmas-imposter/
 
 ## How rooms work
 
-There is no server. Phones pass encrypted messages through three free public MQTT relays (EMQX, HiveMQ and Mosquitto). Role cards and votes are encrypted separately for the one device that should read them. Messages expire after a day.
+There is no server. Phones pass encrypted messages through free public MQTT relays (EMQX, HiveMQ, Coreflux and Mosquitto). Role cards and votes are encrypted separately for the one device that should read them. Messages expire after a day.
 
 Limits: the relays are free public services with no uptime guarantee. The host's phone deals the cards and counts the votes, so someone technical could read the answers from that phone.
 
