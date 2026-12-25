@@ -2,7 +2,7 @@
    Every document (room, player, clue, vote) is a retained message on free public MQTT relays.
    All relays carry the same messages, so one being down does not stop a game.
    Some relays forget messages, so a phone that connects says hello and the others resend what it needs.
-   Messages are encrypted with a key made from the room code. Role cards and votes are encrypted again,
+   Messages are encrypted with a key made from the room id in the QR code. Role cards and votes are encrypted again,
    per device, inside index.html. Messages expire after a day. */
 {
 "use strict";
@@ -11,7 +11,7 @@ const te=new TextEncoder(), td=new TextDecoder(), me=Math.random().toString(36).
 const rooms={}; // code -> room
 const freeze=o=>{ if(o&&typeof o==="object"&&!Object.isFrozen(o)){ Object.freeze(o); Object.values(o).forEach(freeze); } return o; };
 
-async function secrets(code){ // topic name and key both come from the code
+async function secrets(code){ // topic name and key both come from the id
   const base=await crypto.subtle.importKey("raw",te.encode(code),"PBKDF2",false,["deriveBits"]);
   const bits=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:te.encode("christmas-imposter-v1"),iterations:150000},base,384));
   return {topic:"xmasimp1/"+[...bits.slice(32)].map(b=>b.toString(16).padStart(2,"0")).join(""), key:await crypto.subtle.importKey("raw",bits.slice(0,32),"AES-GCM",false,["encrypt","decrypt"])};
@@ -25,6 +25,7 @@ function openRoom(code){ return rooms[code] ??= (async()=>{
   addEventListener("online",()=>R.links.forEach(l=>dial(R,l)));
   return R; })(); }
 function dial(R,l){
+  if(R.closed) return;
   const old=l.c; l.up=false; l.has=new Map(); l.heard=new Map(); if(old) try{ old.removeAllListeners(); old.on("error",()=>{}); old.end(true); }catch{}
   const c=l.c=mqtt.connect(l.url,{protocolVersion:5,clean:true,keepalive:20,reconnectPeriod:1500,connectTimeout:8000,clientId:"xi"+me+Math.random().toString(36).slice(2,8),queueQoSZero:false});
   c.on("error",()=>{});
@@ -68,7 +69,7 @@ function collection(path,w){ const [code,p]=split(path), list=R=>[...R.docs].fil
   const q=R=>({docs:list(R).map(([k,m])=>snap(R,k.split("/").pop(),m)),metadata:meta(R)});
   return {where:(f,o,v)=>collection(path,[f,v]), async get(){ const R=await openRoom(code); await settle(R); return q(R); },
     onSnapshot(next){ return watch(code,q,R=>list(R).map(([k,m])=>k+m.v+m.by).join(),next); } }; }
-window.claude={use:async n=>n==="db"?{doc,collection:p=>collection(p)}:null};
-window.netState=()=>Object.values(rooms).length;
+const close=async code=>{ const R=await rooms[code]; delete rooms[code]; R?.links.forEach(l=>{ l.up=false; const c=l.c; l.c=null; try{ c.end(true); }catch{} }); R.closed=true; };
+window.claude={use:async n=>n==="db"?{doc,collection:p=>collection(p),close}:null};
 window.QR=text=>{ const q=qrcode(0,"M"); q.addData(text); q.make(); const n=q.getModuleCount(); let d=""; for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(q.isDark(y,x)) d+=`M${x} ${y}h1v1h-1z`; return `<svg class="qr" viewBox="-3 -3 ${n+6} ${n+6}" role="img" aria-label="QR code"><path d="M-3-3h${n+6}v${n+6}h-${n+6}z" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; };
 }

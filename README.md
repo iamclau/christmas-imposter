@@ -8,7 +8,7 @@ Play: https://iamclau.github.io/christmas-imposter/
 
 ## How to play
 
-1. One person taps Host. Everyone else scans the QR code or types the room code.
+1. One person taps Host and names the game. Everyone else scans the QR code or types the game name.
 2. Everyone sees the category. Everyone except the imposter sees the secret answer.
 3. Players take turns typing or saying a one-word clue, talk, then vote.
 

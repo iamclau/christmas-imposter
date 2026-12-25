@@ -39,7 +39,6 @@ p{margin:0}button,input{font:inherit;color:inherit}[hidden]{display:none!importa
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row>*{flex:1 1 180px}
 label{font-weight:900;display:block;margin-bottom:6px}
 input[type=text]{width:100%;min-height:58px;border:2px solid #cdb48a;border-radius:14px;background:#fffaf0;padding:10px 16px;font-size:20px;font-weight:700;color:var(--ink)}
-#code{text-transform:uppercase;letter-spacing:.28em;font-size:30px;font-weight:900;text-align:center}
 .msg{background:var(--gold);color:var(--ink);border-radius:14px;padding:12px 16px;font-weight:700}
 .scene{display:block;width:100%;height:auto;margin:-6px 0 0;overflow:visible}
 dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(400px,92vw);margin:auto}dialog::backdrop{background:rgb(4 22 16/.88)}
@@ -51,7 +50,8 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 
 <style>
 /* lobby */
-.codebig{font:900 clamp(52px,17vw,84px)/1 Nunito,sans-serif;letter-spacing:.12em;padding-left:.12em;color:var(--gold)}
+.title{font-size:clamp(36px,10vw,56px);color:var(--gold);overflow-wrap:anywhere}
+.rejoin{display:flex;gap:10px;align-items:stretch}.rejoin .btn{flex:1;overflow-wrap:anywhere}.x{flex:none;width:60px;border:0;border-radius:18px;background:var(--fir);color:#fff;font-size:32px;font-weight:900;line-height:1;cursor:pointer}
 .people{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .people li{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:700;font-size:19px;overflow-wrap:anywhere}
 .people li>span:nth-of-type(1){flex:1}
@@ -89,7 +89,7 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 .wheel{display:block;width:min(380px,100%);margin:0 auto}.wheel .go{transform:rotate(var(--r));animation:spin 4s cubic-bezier(.12,.7,.1,1)}@keyframes spin{from{transform:rotate(0)}}
 .gold{color:var(--gold)}
 @media(min-width:900px){.big #app{max-width:1000px;font-size:22px}.big h2{font-size:60px}.big .hero h1{font-size:84px}.big .hero p{font-size:38px}.big .secret{font-size:24px}.big .score b,.big .score .n{font-size:32px}.big .pts{font-size:34px}.big .people li,.big .board .who,.big .res b{font-size:32px}.big .board .w{font-size:44px}.big .res p{font-size:23px}.big .av{width:54px;height:54px}.big .wheel{width:min(560px,60vh)}
-.big.lob #app{max-width:1240px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:32px}.big.lob #app>div{grid-column:2}.big.lob #app>[data-k=inv]{grid-column:1;grid-row:2/span 8;position:sticky;top:16px}.big.lob #app>[data-k=bar],.big.lob #app>[data-k=start]{grid-column:1/-1}.big.lob .qr{width:min(440px,52vh)}.big.lob .codebig{font-size:110px}}
+.big.lob #app{max-width:1240px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;column-gap:32px}.big.lob #app>div{grid-column:2}.big.lob #app>[data-k=inv]{grid-column:1;grid-row:2/span 8;position:sticky;top:16px}.big.lob #app>[data-k=bar],.big.lob #app>[data-k=start]{grid-column:1/-1}.big.lob .qr{width:min(440px,52vh)}.big.lob .title{font-size:64px}}
 .seg{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.seg b{font-size:20px}.seg span{display:flex;background:var(--butter);border-radius:14px;padding:4px}.seg button{min-height:46px;border:0;border-radius:11px;background:none;padding:6px 18px;font-weight:900;font-size:18px;cursor:pointer}.seg button[aria-pressed=true]{background:var(--pine);color:#fff}
 /* reveal */
 .hero{background:var(--cran);color:#fff;border-radius:22px;padding:20px 16px 22px;text-align:center;box-shadow:0 6px 0 var(--cran2)}.hero h1{font-size:clamp(38px,11.5vw,72px);overflow-wrap:anywhere}.hero p{font-weight:900;font-size:26px;color:var(--gold);margin-top:8px}.faces{display:flex;justify-content:center;gap:8px}.faces svg{width:96px;height:120px}
@@ -103,7 +103,7 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 
 <script src="vendor/mqtt.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script src="net.js?v=2"></script>
+<script src="net.js?v=3"></script>
 <script src="words.js?v=2"></script>
 <script>
 {
@@ -168,7 +168,7 @@ let db=null, uid=null, sample=null, canWrite=null, ready=false;
 let view="home", seat=null, room=null, players=null, moves=null, card=null, vault=null, live=false;
 let error="", busy="", late=false, shown={}, picks=[], askLeave=false, old=[];
 const D={};                 // what is typed in each field
-let linked=""; let cfg=null, catOpen=false, answer="";    // host only: settings being edited, and the moderator's private answer
+let linked="", linkedGame="", bigHost=false; let cfg=null, catOpen=false, answer="";    // host only: settings being edited, and the moderator's private answer
 let subs=[], moveSub=null, moveRound=-1, seq=0, lastScreen="";
 const store = (k,v,s=localStorage) => { try{ if(v===undefined) return JSON.parse(s.getItem(k)); v===null?s.removeItem(k):s.setItem(k,JSON.stringify(v)); }catch{ return null; } };
 const sess = v => { try{ return store("cimp.now",v,sessionStorage); }catch{ return null; } };
@@ -208,39 +208,43 @@ async function loadOld(){
 }
 const pidNew = () => Array.from({length:12},()=>"abcdefghjkmnpqrstuvwxyz23456789"[rand(31)]).join("");
 const cleanName = () => { const n=(D.name||"").replace(/\s+/g," ").trim().slice(0,18); if(!n) say("Enter a name."); return n; };
-async function create(el){
-  const big=el?.dataset?.act==="screen", name=big?"Screen":cleanName(); busy="Loading"; render();
-  let code; for(let i=0;i<8;i++){ code=Array.from({length:4},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[rand(24)]).join(""); if(!(await db.doc("rooms/"+code).get(true)).exists) break; }
+const gameName = () => { const g=(D.game||"").replace(/\s+/g," ").trim().slice(0,28); if(!slug(g)) say("Enter a game name."); return g; };
+const slug = t => [...t.normalize("NFKC").toLowerCase()].map(c=>/[a-z0-9]/.test(c)?c:/\s/.test(c)?"-":/[\p{L}\p{N}\p{S}]/u.test(c)?c.codePointAt(0).toString(16):"").join("").replace(/-+/g,"-").replace(/^-|-$/g,"");
+async function create(){
+  const big=bigHost, game=gameName(), name=big?"Screen":cleanName(); busy="Loading"; render();
+  const code=Array.from({length:8},()=>"ABCDEFGHJKLMNPQRSTUVWXYZ"[rand(24)]).join("");
   const keys=await newKeys(), pid=pidNew(), at=Date.now();
-  const s={code,pid,name,keys,at};
-  await db.doc("rooms/"+code).set({v:1,at,hostPid:pid,hostName:name,hostKey:keys.ep,phase:"lobby",round:0,played:0,scores:{},past:[],play:null,result:null,
+  const s={code,game,pid,name,keys,at};
+  await db.doc("rooms/"+code).set({v:1,at,game,hostPid:pid,hostName:name,hostKey:keys.ep,phase:"lobby",round:0,played:0,scores:{},past:[],play:null,result:null,
     settings:{category:"Christmas movies",players:5,imposters:1,jesters:0,clueRounds:1,moderator:big,screen:big,baba:false}});
   await db.doc(`rooms/${code}/players/${pid}`).set({name,ep:keys.ep,sp:keys.sp,at});
+  await db.doc("games/"+slug(game)).set({code,game,at});   // lets people join by typing the name; the newest game with a name wins
   seat=s; keep(); enter();
 }
 async function join(){
-  const name=cleanName(), code=(D.code||"").toUpperCase().replace(/[^A-Z]/g,""); if(code.length!==4) say("Enter the 4-letter code.");
+  const game=linked?"":gameName(), name=cleanName();
   busy="Loading"; render();
-  const r=await db.doc("rooms/"+code).get(); if(!r.exists) say("Room not found.");
+  let code=linked; if(!code){ const g=await db.doc("games/"+slug(game)).get(); db.close?.(slug(game)); if(!g.exists) say("Game not found."); code=g.data().code; }
+  const r=await db.doc("rooms/"+code).get(); if(!r.exists) say("Game not found.");
   const rd=r.data(), ps=(await db.collection(`rooms/${code}/players`).get()).docs.map(d=>({pid:d.id,...d.data()}));
   if(ps.some(p=>norm(p.name)===norm(name))) say("That name is taken.");
-  if(ps.filter(p=>!(rd.settings.moderator&&p.pid===rd.hostPid)).length>=rd.settings.players) say("That room is full.");
+  if(ps.filter(p=>!(rd.settings.moderator&&p.pid===rd.hostPid)).length>=rd.settings.players) say("That game is full.");
   const keys=await newKeys(), pid=pidNew(), at=Date.now();
   await db.doc(`rooms/${code}/players/${pid}`).set({name,ep:keys.ep,sp:keys.sp,at});
-  seat={code,pid,name,keys,at}; keep(); enter();
+  seat={code,game:rd.game,pid,name,keys,at}; keep(); enter();
 }
 function enter(){
   view="room"; busy=""; error=""; late=false; sess(seat.pid); render();
   const mine=seat.pid, timer=setTimeout(()=>{ if(!live&&seat?.pid===mine){ late=true; render(); } },10000);
   const dead=e=>{ if(seat?.pid!==mine) return; clearTimeout(timer); fail(e?.code==="revoked"?{say:"Connection lost. Reload the page."}:e); };
   subs.push(doc().onSnapshot(s=>{ if(seat?.pid!==mine) return;
-    if(!s.exists){ if(!s.metadata.fromCache){ forget(mine); goHome("Room not found."); } return; }
+    if(!s.exists){ if(!s.metadata.fromCache){ forget(mine); goHome("Game not found."); } return; }
     if(!s.metadata.fromCache){ live=true; late=false; clearTimeout(timer); }
     room=s.data(); if(isHost()&&!cfg){ cfg={...room.settings}; D.category??=cfg.category; }
     watchRound(); openCard(); watchSpin(); render(); if(room.phase!=="spin") tally(); },dead));
   subs.push(db.collection(`rooms/${seat.code}/players`).onSnapshot(q=>{ if(seat?.pid!==mine) return;
     players=q.docs.map(d=>({pid:d.id,...d.data()})).sort((a,b)=>a.at-b.at||(a.pid<b.pid?-1:1));
-    if(!q.metadata.fromCache&&!q.metadata.hasPendingWrites&&room&&!["play","spin"].includes(room.phase)&&!players.some(p=>p.pid===mine)&&!isHost()){ forget(mine); goHome("You were removed from the room."); return; }
+    if(!q.metadata.fromCache&&!q.metadata.hasPendingWrites&&room&&!["play","spin"].includes(room.phase)&&!players.some(p=>p.pid===mine)&&!isHost()){ forget(mine); goHome("You were removed from the game."); return; }
     render(); },dead));
 }
 function watchRound(){
@@ -266,7 +270,7 @@ const move = async (type,slot,body) => { const m={round:P().round,type,slot:Stri
 
 /* ---------- host: the dealer ---------- */
 let chain=Promise.resolve();
-const hostWrite = fn => chain=chain.catch(()=>{}).then(async()=>{ const s=await doc().get(); if(!s.exists) say("Room not found."); const next=fn(structuredClone(s.data())); if(next) await doc().set(next); });
+const hostWrite = fn => chain=chain.catch(()=>{}).then(async()=>{ const s=await doc().get(); if(!s.exists) say("Game not found."); const next=fn(structuredClone(s.data())); if(next) await doc().set(next); });
 let saveT; const saveCfg = () => { clearTimeout(saveT); saveT=setTimeout(()=>{ if(cfg&&seat){ const c={...cfg}; hostWrite(r=>JSON.stringify(r.settings)===JSON.stringify(c)?null:(r.settings=c,r)).catch(fail); } },350); };
 function problem(){
   const c=cfg, n=seated().length, regs=c.players-c.imposters-c.jesters;
@@ -401,18 +405,18 @@ function screen(){
   if(busy) return ["busy",[wait(esc(busy))]];
   if(view==="home") return ["home",[["scene",SCENE],["h",`<div class="center"><h1>Christmas Imposter</h1></div>`],err,
     ["ro",canWrite===false?`<p class="msg">You need Editor access to play.</p>`:""],
-    ["old",old.slice(0,3).map(s=>btn("resume",`Rejoin ${esc(s.code)} as ${esc(s.name)}`,"gold",false,`data-p="${s.pid}"`)).join("<br>")],
+    ["old",old.length?`<div class="rejoin">${btn("resume",`Rejoin ${esc(old[0].game||"last game")}?`,"gold",false,`data-p="${old[0].pid}"`)}<button type="button" class="x" data-act="dismiss" aria-label="Don't rejoin">&times;</button></div>`:""],
     ["go",`<div class="stack">${btn("tojoin","Join")}${btn("tohost","Host","line")}${btn("screen","Host on a big screen","line")}</div>`]]];
-  if(view==="join") return ["join",[["h",`<h2>${linked?"Join "+linked:"Join"}</h2>`],["old",linked?old.filter(s=>s.code===linked).slice(0,3).map(s=>btn("resume",`Rejoin as ${esc(s.name)}`,"gold",false,`data-p="${s.pid}"`)).join("<br>"):""],["f",`<form class="panel" data-act="join">${field("name","Name","",18)}${linked?"":field("code","Code","",4,'autocapitalize="characters"')}<button class="btn">Join</button></form>`],err,["b",`<div class="center"><button type="button" class="link" data-act="home">Back</button></div>`]]];
-  if(view==="host") return ["host",[["h",`<h2>Host</h2>`],["f",`<form class="panel" data-act="create">${field("name","Name","",18)}<button class="btn">Create room</button></form>`],err,["b",`<div class="center"><button type="button" class="link" data-act="home">Back</button></div>`]]];
+  if(view==="join") return ["join",[["h",`<h2>${linked?"Join "+esc(linkedGame):"Join"}</h2>`],["old",linked?old.filter(s=>s.code===linked).slice(0,1).map(s=>btn("resume",`Rejoin as ${esc(s.name)}`,"gold",false,`data-p="${s.pid}"`)).join("<br>"):""],["f",`<form class="panel" data-act="join">${linked?"":field("game","Game name","",28)}${field("name","Your name","",18)}<button class="btn">Join</button></form>`],err,["b",`<div class="center"><button type="button" class="link" data-act="home">Back</button></div>`]]];
+  if(view==="host") return ["host",[["h",`<h2>${bigHost?"Host on a big screen":"Host"}</h2>`],["f",`<form class="panel" data-act="create">${field("game","Game name","",28)}${bigHost?"":field("name","Your name","",18)}<button class="btn">Create game</button></form>`],err,["b",`<div class="center"><button type="button" class="link" data-act="home">Back</button></div>`]]];
   const lateB=["late",late?`<p class="msg">Slow connection</p>`:""];
   if(!room||!players) return ["load",[wait("Loading"),lateB,err]];
   const st=stage(), host=isHost(), top=[lateB], foot=[];
-  const bar=`<div class="row small" style="justify-content:space-between"><span class="dim" style="flex:1 1 auto">Room <b>${esc(seat.code)}</b>${host&&room.settings.screen?"":", "+esc(seat.name)}</span><button type="button" class="link small" style="flex:none" data-act="leave">Leave</button></div>`;
+  const bar=`<div class="row small" style="justify-content:space-between"><span class="dim" style="flex:1 1 auto"><b>${esc(room.game||"")}</b>${host&&room.settings.screen?"":(room.game?", ":"")+esc(seat.name)}</span><button type="button" class="link small" style="flex:none" data-act="leave">Leave</button></div>`;
   top.push(["bar",bar]);
   if(askLeave) return ["leave",[["l",`<div class="panel"><h2>Leave?</h2>${btn("doleave","Leave")}${btn("stay","Cancel","line")}</div>`]]];
   if(st==="lobby"){
-    const inv=["inv",`<div class="center"><p class="dim">Room code</p><div class="codebig" aria-label="${seat.code.split("").join(" ")}">${esc(seat.code)}</div>${window.QR?QR(PAGE_URL+"#"+seat.code):""}${host?`<button type="button" class="link" data-act="copy">Copy link</button>`:``}</div>`];
+    const inv=["inv",`<div class="center"><h2 class="title">${esc(room.game||"")}</h2>${window.QR?QR(PAGE_URL+"#"+seat.code):""}${host?`<button type="button" class="link" data-act="copy">Copy link</button>`:``}</div>`];
     if(!host) return ["lobby",[...top,inv,err,["people",whoIsHere()],["score",scoreboard()],["cat2",`<p class="center dim">${room.settings.baba?"Baba rules":"Standard rules"}</p>`]]];
     const bad=problem(); return ["lobby",[...top,inv,["people",whoIsHere()],...settings(),err,["start",`<div class="stack">${btn("deal",bad?esc(bad):"Start","gold",!!bad)}</div>`],["score",scoreboard()]]];
   }
@@ -479,11 +483,12 @@ function listen(){
 }
 const act = {
   mic(){ listen(); },
-  home(){ view="home"; error=""; linked=""; }, tojoin(){ view="join"; error=""; }, tohost(){ view="host"; error=""; }, create, screen:create, join,
+  home(){ view="home"; error=""; linked=linkedGame=""; }, tojoin(){ view="join"; error=""; }, tohost(){ view="host"; bigHost=false; error=""; }, screen(){ view="host"; bigHost=true; error=""; }, create,
+  dismiss(){ for(const s of [...old]) forget(s.pid); store("cimp.seats",[]); }, join,
   resume(b){ seat={...old.find(s=>s.pid===b.dataset.p)}; keep(); enter(); },
   leave(){ askLeave=true; }, stay(){ askLeave=false; },
   async doleave(){ askLeave=false; const gone=room.phase==="lobby"&&!isHost(); if(gone){ const d=doc("players/"+seat.pid); forget(seat.pid); subs.forEach(u=>u()); subs=[]; await d.delete(); } goHome(); },
-  async copy(b){ const t=`Christmas Imposter. Code: ${seat.code}${PAGE_URL?"\n"+PAGE_URL+"#"+seat.code:""}`; try{ await navigator.clipboard.writeText(t); b.textContent="Copied"; }catch{ b.textContent="Couldn't copy"; } },
+  async copy(b){ const t=`${room.game||"Christmas Imposter"}\n${PAGE_URL}#${seat.code}`; try{ await navigator.clipboard.writeText(t); b.textContent="Copied"; }catch{ b.textContent="Couldn't copy"; } },
   step(b){ const c=cfg, f=b.dataset.f; c[f]+=+b.dataset.d; if(f==="players"){ while(c.players-c.imposters-c.jesters<2&&c.jesters>0) c.jesters--; while(c.players-c.imposters-c.jesters<2&&c.imposters>1) c.imposters--; } saveCfg(); },
   cat(b){ setCat(b.dataset.n); }, random(){ setCat(BANK[rand(BANK.length)].n); },
   pickcat(){ const i=$("category"); i.scrollIntoView({block:"center"}); i.focus({preventScroll:true}); },
@@ -517,7 +522,8 @@ let awake=null; const stayAwake=async()=>{ if(seat&&!document.hidden&&!awake) tr
 document.addEventListener("click",stayAwake); document.addEventListener("visibilitychange",stayAwake);
 
 /* ---------- start ---------- */
-const fromHash = () => { const h=location.hash.slice(1).toUpperCase(); if(/^[A-Z]{4}$/.test(h)&&!seat){ D.code=h; linked=h; view="join"; } };
+const fromHash = () => { const h=location.hash.slice(1).toUpperCase(); if(!/^[A-Z]{4,8}$/.test(h)||seat||h===linked) return; linked=h; linkedGame=""; view="join";
+  db.doc("rooms/"+h).get().then(r=>{ if(linked===h&&r.exists){ linkedGame=r.data().game||""; render(); } }).catch(()=>{}); };
 async function boot(d){ loadCustom();
   Object.assign(D,d?.D||{}); if(d?.view) view=d.view; render();
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
