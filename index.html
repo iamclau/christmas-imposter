@@ -51,7 +51,9 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 <style>
 /* lobby */
 .title{font-size:clamp(36px,10vw,56px);color:var(--gold);overflow-wrap:anywhere}
-.rejoin{display:flex;gap:10px;align-items:stretch}.rejoin .btn{flex:1;overflow-wrap:anywhere}.x{flex:none;width:60px;border:0;border-radius:18px;background:var(--fir);color:#fff;font-size:32px;font-weight:900;line-height:1;cursor:pointer}
+.rejoin{position:relative}.rejoin .btn{padding-inline:62px;overflow-wrap:anywhere}.rejoin .x{position:absolute;right:8px;top:calc(50% - 22px);color:var(--ink)}
+.x{flex:none;min-width:44px;height:44px;padding:0;border:0;border-radius:12px;background:none;color:inherit;font-size:28px;font-weight:900;line-height:1;cursor:pointer;opacity:.6}.x:hover,.x:focus-visible,.x.sure{opacity:1;background:rgb(0 0 0/.12)}.x.sure{padding:0 12px;font-size:17px;background:var(--cran);color:#fff}
+@media(hover:hover){.x:not(.sure){opacity:0}li:hover>.x,.score:hover>.x,.rejoin:hover>.x,.x:focus-visible{opacity:1!important}}
 .people{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .people li{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:700;font-size:19px;overflow-wrap:anywhere}
 .people li>span:nth-of-type(1){flex:1}
@@ -97,7 +99,7 @@ dialog{border:0;padding:0;background:transparent;color:var(--cream);width:min(40
 .res{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:14px 0;border-top:1px solid #e3cfa8}.res:first-of-type{border:0}
 .res>svg{width:60px;height:72px;grid-row:span 2;align-self:start}.res b{font-size:23px;overflow-wrap:anywhere}.res .pts{font-weight:900;font-size:24px;display:flex;gap:6px;align-items:center}.res p{grid-column:2/-1;font-size:18px;line-height:1.4}
 .chip{width:26px;height:26px;flex:none}
-.score{display:grid;grid-template-columns:42px minmax(0,1fr) auto;gap:4px 12px;align-items:center}.score .n{font-weight:900;font-size:26px}
+.score{display:grid;grid-template-columns:42px minmax(0,1fr) auto auto;gap:4px 12px;align-items:center}.score .n{font-weight:900;font-size:26px}
 .score b{font-size:21px;overflow-wrap:anywhere}
 </style>
 
@@ -168,7 +170,7 @@ let db=null, uid=null, sample=null, canWrite=null, ready=false;
 let view="home", seat=null, room=null, players=null, moves=null, card=null, vault=null, live=false;
 let error="", busy="", late=false, shown={}, picks=[], askLeave=false, old=[];
 const D={};                 // what is typed in each field
-let linked="", linkedGame="", bigHost=false; let cfg=null, catOpen=false, answer="";    // host only: settings being edited, and the moderator's private answer
+let sure="", linked="", linkedGame="", bigHost=false; let cfg=null, catOpen=false, answer="";    // host only: settings being edited, and the moderator's private answer
 let subs=[], moveSub=null, moveRound=-1, seq=0, lastScreen="";
 const store = (k,v,s=localStorage) => { try{ if(v===undefined) return JSON.parse(s.getItem(k)); v===null?s.removeItem(k):s.setItem(k,JSON.stringify(v)); }catch{ return null; } };
 const sess = v => { try{ return store("cimp.now",v,sessionStorage); }catch{ return null; } };
@@ -241,11 +243,11 @@ function enter(){
     if(!s.exists){ if(!s.metadata.fromCache){ forget(mine); goHome("Game not found."); } return; }
     if(!s.metadata.fromCache){ live=true; late=false; clearTimeout(timer); }
     room=s.data(); if(isHost()&&!cfg){ cfg={...room.settings}; D.category??=cfg.category; }
-    watchRound(); openCard(); watchSpin(); render(); if(room.phase!=="spin") tally(); },dead));
+    watchRound(); openCard(); watchSpin(); render(); if(room.phase!=="spin") tally(); tidyScores(); },dead));
   subs.push(db.collection(`rooms/${seat.code}/players`).onSnapshot(q=>{ if(seat?.pid!==mine) return;
     players=q.docs.map(d=>({pid:d.id,...d.data()})).sort((a,b)=>a.at-b.at||(a.pid<b.pid?-1:1));
     if(!q.metadata.fromCache&&!q.metadata.hasPendingWrites&&room&&!["play","spin"].includes(room.phase)&&!players.some(p=>p.pid===mine)&&!isHost()){ forget(mine); goHome("You were removed from the game."); return; }
-    render(); },dead));
+    render(); tidyScores(); },dead));
 }
 function watchRound(){
   const r=P()?.round??-1; if(r===moveRound) return;
@@ -271,6 +273,15 @@ const move = async (type,slot,body) => { const m={round:P().round,type,slot:Stri
 /* ---------- host: the dealer ---------- */
 let chain=Promise.resolve();
 const hostWrite = fn => chain=chain.catch(()=>{}).then(async()=>{ const s=await doc().get(); if(!s.exists) say("Game not found."); const next=fn(structuredClone(s.data())); if(next) await doc().set(next); });
+function mergeScores(r,here){ // one entry per name, held by whoever has that name now
+  const by={}; for(const id of Object.keys(r.scores)) (by[norm(r.names?.[id]||here.find(p=>p.pid===id)?.name||id)]??=[]).push(id);
+  for(const p of here){ const k=norm(p.name); if(by[k]&&!by[k].includes(p.pid)) by[k].push(p.pid); }
+  let changed=false; const scores={...r.scores}, names={...r.names};
+  for(const [k,ids] of Object.entries(by)) if(ids.length>1){ changed=true; const keep=here.find(p=>norm(p.name)===k)?.pid||ids.at(-1), sum=ids.reduce((a,i)=>a+(scores[i]||0),0), nm=here.find(p=>p.pid===keep)?.name||names[keep]||names[ids[0]];
+    for(const i of ids){ delete scores[i]; delete names[i]; } scores[keep]=sum; names[keep]=nm; }
+  return changed?{...r,scores,names}:null;
+}
+const tidyScores = () => { if(live&&players&&isHost()&&["lobby","reveal"].includes(room.phase)&&mergeScores(room,players)) hostWrite(r=>["lobby","reveal"].includes(r.phase)?mergeScores(r,players):null).catch(console.warn); };
 let saveT; const saveCfg = () => { clearTimeout(saveT); saveT=setTimeout(()=>{ if(cfg&&seat){ const c={...cfg}; hostWrite(r=>JSON.stringify(r.settings)===JSON.stringify(c)?null:(r.settings=c,r)).catch(fail); } },350); };
 function problem(){
   const c=cfg, n=seated().length, regs=c.players-c.imposters-c.jesters;
@@ -371,7 +382,7 @@ function clueBoard(now){
 const stepper = (k,label,lo,hi) => `<div class="step"><b>${label}</b><span><button type="button" data-act="step" data-f="${k}" data-d="-1" aria-label="Fewer ${label.toLowerCase()}" ${cfg[k]<=lo?"disabled":""}>&minus;</button><output>${cfg[k]}</output><button type="button" data-act="step" data-f="${k}" data-d="1" aria-label="More ${label.toLowerCase()}" ${cfg[k]>=hi?"disabled":""}>+</button></span></div>`;
 function whoIsHere(){
   const list=seated(), n=room.settings.players, manage=isHost();
-  return `<div class="panel"><b>Players ${list.length}/${n}</b><ul class="people">${list.map(p=>`<li>${avatar(p.pid,p.name)}<span>${esc(p.name)}${p.pid===seat.pid?" (you)":""}</span>${p.pid===room.hostPid?`<span class="tag">Host</span>`:manage?`<button type="button" class="link small" data-act="kick" data-p="${p.pid}" aria-label="Remove ${esc(p.name)}">Remove</button>`:""}</li>`).join("")}${Array(Math.min(16,Math.max(0,n-list.length))).fill(`<li class="empty"><i></i><span>Empty</span></li>`).join("")}</ul>${room.settings.moderator&&!room.settings.screen?`<p class="dim">Moderator: ${esc(room.hostName)}</p>`:""}</div>`;
+  return `<div class="panel"><b>Players ${list.length}/${n}</b><ul class="people">${list.map(p=>`<li>${avatar(p.pid,p.name)}<span>${esc(p.name)}${p.pid===seat.pid?" (you)":""}</span>${p.pid===room.hostPid?`<span class="tag">Host</span>`:manage?`<button type="button" class="x" data-act="kick" data-p="${p.pid}" aria-label="Remove ${esc(p.name)}">&times;</button>`:""}</li>`).join("")}${Array(Math.min(16,Math.max(0,n-list.length))).fill(`<li class="empty"><i></i><span>Empty</span></li>`).join("")}</ul>${room.settings.moderator&&!room.settings.screen?`<p class="dim">Moderator: ${esc(room.hostName)}</p>`:""}</div>`;
 }
 function suggest(){
   const q=norm(D.category||"").split(" ").filter(Boolean), l=BANK.filter(b=>{ const t=norm(b.g+" "+b.n); return q.every(w=>t.includes(w)); }); let g="";
@@ -385,7 +396,7 @@ function settings(){
    ["nums",`<div class="panel">${stepper("players","Players",3,16)}${stepper("imposters","Imposters",1,Math.max(1,c.players-2-c.jesters))}${stepper("jesters","Jesters",0,Math.max(0,c.players-2-c.imposters))}${stepper("clueRounds","Clue rounds",1,2)}<div class="seg"><b>Rules</b><span role="group" aria-label="Rules">${[["Standard",false],["Baba",true]].map(([t,v])=>`<button type="button" data-act="rules" data-v="${+v}" aria-pressed="${!!c.baba===v}">${t}</button>`).join("")}</span></div>${c.screen?"":`<label class="sw"><input type="checkbox" id="moderator" ${c.moderator?"checked":""}><span>I'm not playing</span></label>`}${c.moderator&&!c.screen?field("answer",b||sample?"Secret answer (optional)":"Secret answer","",60):""}</div>`]];
 }
 const scoreboard = () => { const s=room.scores||{}, ids=Object.keys(s).sort((a,b)=>s[b]-s[a]), nm=id=>room.names?.[id]||"Player";
-  return ids.length?`<div class="panel"><h3>Points</h3>${ids.map(id=>`<div class="score">${avatar(id,nm(id))}<b>${esc(nm(id))}</b><span class="n" aria-label="${plural(s[id],"point")}">${s[id]}</span></div>`).join("")}</div>`:""; };
+  return ids.length?`<div class="panel"><h3>Points</h3>${ids.map(id=>`<div class="score">${avatar(id,nm(id))}<b>${esc(nm(id))}</b><span class="n" aria-label="${plural(s[id],"point")}">${s[id]}</span>${isHost()?`<button type="button" class="x ${sure===id?"sure":""}" data-act="unscore" data-p="${id}" aria-label="Remove ${esc(nm(id))} from the scoreboard">${sure===id?"Remove":"&times;"}</button>`:""}</div>`).join("")}</div>`:""; };
 function reveal(){
   const r=room.result, ids=P().order, nm=id=>esc(who(id).name), list=a=>a.length<2?a.join(""):a.slice(0,-1).join(", ")+" and "+a.at(-1), rank={imposter:0,jester:1,regular:2}, imps=ids.filter(i=>r.roles[i]==="imposter");
   const out=r.out||[], crew=imps.every(i=>out.includes(i)), won=[crew?"Crew wins":imps.length>1?"Imposters win":"Imposter wins",ids.some(i=>r.roles[i]==="jester"&&out.includes(i))&&"Jester wins"].filter(Boolean);
@@ -493,6 +504,7 @@ const act = {
   cat(b){ setCat(b.dataset.n); }, random(){ setCat(BANK[rand(BANK.length)].n); },
   pickcat(){ const i=$("category"); i.scrollIntoView({block:"center"}); i.focus({preventScroll:true}); },
   rules(b){ cfg.baba=b.dataset.v==="1"; saveCfg(); },
+  unscore(b){ const p=b.dataset.p; if(sure!==p){ sure=p; return; } sure=""; return hostWrite(r=>{ if(!(p in r.scores)) return null; delete r.scores[p]; if(r.names) delete r.names[p]; return r; }); },
   kick(b){ return doc("players/"+b.dataset.p).delete(); },
   deal, lobby(){ return hostWrite(r=>r.phase==="reveal"?{...r,phase:"lobby"}:null); },
   cancel(){ return hostWrite(r=>["play","spin"].includes(r.phase)?{...r,phase:"lobby",play:null,spin:null}:null); },
@@ -512,6 +524,7 @@ async function run(el){ const a=el.dataset.act, slow=!["step","cat","random","pi
 document.addEventListener("click",e=>{ const b=e.target.closest("button[data-act]"); if(b&&!b.disabled) run(b); });
 document.addEventListener("focusin",e=>{ if(e.target.id==="category"&&!catOpen){ D.category=""; e.target.value=""; catOpen=true; render(); loadCustom(); } });
 document.addEventListener("click",e=>{ if(catOpen&&!e.target.closest("[data-k=cat],[data-k=sug],[data-act=pickcat]")){ catOpen=false; if(!D.category){ D.category=cfg.category; if($("category")) $("category").value=D.category; } render(); } });
+document.addEventListener("click",e=>{ if(sure&&!e.target.closest("[data-act=unscore]")){ sure=""; render(); } });
 document.addEventListener("submit",e=>{ e.preventDefault(); if(e.target.dataset.act) run(e.target); });
 document.addEventListener("input",e=>{ const i=e.target; if(i.type==="checkbox"){ if(i.id==="moderator"){ cfg.moderator=i.checked; if(!i.checked) answer=D.answer=""; saveCfg(); render(); } return; }
   D[i.id]=i.value; if(i.id==="category"){ catOpen=true; cfg.category=i.value; saveCfg(); render(); } if(i.id==="answer"){ answer=i.value; render(); } });
