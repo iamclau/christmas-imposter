@@ -12,11 +12,13 @@ Play: https://iamclau.github.io/christmas-imposter/
 2. Everyone sees the category. Everyone except the imposter sees the secret answer.
 3. Players take turns giving a one-word clue, talk, then vote.
 
-| Role | Chips |
+The person with the most votes is out. If there's a tie, a wheel decides. With two imposters, two people go out.
+
+| Role | Wins 1 point if |
 | --- | --- |
-| Regular player | 1 for each imposter they vote for |
-| Imposter | 1 for each regular player who doesn't vote for them |
-| Jester | 1 for each vote they get |
+| Regular player | every imposter is voted out |
+| Imposter | they aren't voted out |
+| Jester | they are voted out |
 
 ## Files
 
